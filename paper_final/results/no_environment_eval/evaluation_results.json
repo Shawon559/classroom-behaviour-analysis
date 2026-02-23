@@ -1,0 +1,206 @@
+{
+  "flat": {
+    "accuracy": 52.55867794986428,
+    "role_accuracy": 77.21539198467188,
+    "per_role_accuracy": {
+      "student": 76.01125938281902,
+      "teacher": 81.15201090661213
+    },
+    "error_severity": {
+      "total_errors": 11885,
+      "same_role_errors": 6177,
+      "cross_role_errors": 5708,
+      "same_role_pct": 51.97307530500631,
+      "cross_role_pct": 48.02692469499369
+    },
+    "classification_report": {
+      "student_discuss": {
+        "precision": 0.7549212598425197,
+        "recall": 0.8593837535014006,
+        "f1-score": 0.8037725962798009,
+        "support": 1785.0
+      },
+      "student_hand-raising": {
+        "precision": 0.7204531537048378,
+        "recall": 0.8113793103448276,
+        "f1-score": 0.7632176451508271,
+        "support": 2900.0
+      },
+      "student_read": {
+        "precision": 0.7548531607765058,
+        "recall": 0.4673343605546995,
+        "f1-score": 0.5772744575561477,
+        "support": 6490.0
+      },
+      "student_stand": {
+        "precision": 0.624031007751938,
+        "recall": 0.14663023679417123,
+        "f1-score": 0.2374631268436578,
+        "support": 3294.0
+      },
+      "student_talk": {
+        "precision": 0.07441253263707572,
+        "recall": 0.08623298033282904,
+        "f1-score": 0.07988787666433077,
+        "support": 1322.0
+      },
+      "student_write": {
+        "precision": 0.5823905558288244,
+        "recall": 0.6979074565281462,
+        "f1-score": 0.6349376592036466,
+        "support": 3393.0
+      },
+      "teacher_answer": {
+        "precision": 0.8877887788778878,
+        "recall": 0.9087837837837838,
+        "f1-score": 0.8981636060100167,
+        "support": 1184.0
+      },
+      "teacher_blackboard-writing": {
+        "precision": 0.46422487223168657,
+        "recall": 0.8993399339933993,
+        "f1-score": 0.6123595505617978,
+        "support": 606.0
+      },
+      "teacher_guide": {
+        "precision": 0.3769230769230769,
+        "recall": 0.7487266553480475,
+        "f1-score": 0.5014212620807277,
+        "support": 589.0
+      },
+      "teacher_screen-writing": {
+        "precision": 0.961038961038961,
+        "recall": 0.8849028400597907,
+        "f1-score": 0.9214007782101167,
+        "support": 669.0
+      },
+      "teacher_talk": {
+        "precision": 0.10368098159509202,
+        "recall": 0.29597197898423816,
+        "f1-score": 0.15356656065424806,
+        "support": 1142.0
+      },
+      "teacher_teacher": {
+        "precision": 0.15010351966873706,
+        "recall": 0.1728247914183552,
+        "f1-score": 0.16066481994459833,
+        "support": 1678.0
+      },
+      "accuracy": 0.5255867794986429,
+      "macro avg": {
+        "precision": 0.537901821739762,
+        "recall": 0.5816181734703074,
+        "f1-score": 0.528677494929993,
+        "support": 25052.0
+      },
+      "weighted avg": {
+        "precision": 0.6000922322610196,
+        "recall": 0.5255867794986429,
+        "f1-score": 0.5280206648796936,
+        "support": 25052.0
+      }
+    }
+  },
+  "hierarchical": {
+    "accuracy": 56.29490659428389,
+    "role_accuracy": 78.84400447070095,
+    "per_role_accuracy": {
+      "student": 82.54274395329442,
+      "teacher": 66.75187457396046
+    },
+    "error_severity": {
+      "total_errors": 10949,
+      "same_role_errors": 5649,
+      "cross_role_errors": 5300,
+      "same_role_pct": 51.59375285414193,
+      "cross_role_pct": 48.40624714585807
+    },
+    "classification_report": {
+      "student_discuss": {
+        "precision": 0.826953329837441,
+        "recall": 0.8834733893557423,
+        "f1-score": 0.8542795232936078,
+        "support": 1785.0
+      },
+      "student_hand-raising": {
+        "precision": 0.7957461174881837,
+        "recall": 0.8127586206896552,
+        "f1-score": 0.8041624019106107,
+        "support": 2900.0
+      },
+      "student_read": {
+        "precision": 0.719873706367304,
+        "recall": 0.6323574730354391,
+        "f1-score": 0.6732835698466082,
+        "support": 6490.0
+      },
+      "student_stand": {
+        "precision": 0.5221496005809731,
+        "recall": 0.2182756527018822,
+        "f1-score": 0.30785698993791477,
+        "support": 3294.0
+      },
+      "student_talk": {
+        "precision": 0.06640281442392261,
+        "recall": 0.11422087745839637,
+        "f1-score": 0.08398220244716352,
+        "support": 1322.0
+      },
+      "student_write": {
+        "precision": 0.6204768583450211,
+        "recall": 0.6519304450338933,
+        "f1-score": 0.635814889336016,
+        "support": 3393.0
+      },
+      "teacher_answer": {
+        "precision": 0.8495842781557067,
+        "recall": 0.9493243243243243,
+        "f1-score": 0.8966892700438771,
+        "support": 1184.0
+      },
+      "teacher_blackboard-writing": {
+        "precision": 0.5326732673267327,
+        "recall": 0.8877887788778878,
+        "f1-score": 0.6658415841584159,
+        "support": 606.0
+      },
+      "teacher_guide": {
+        "precision": 0.47654584221748403,
+        "recall": 0.7589134125636672,
+        "f1-score": 0.5854616895874263,
+        "support": 589.0
+      },
+      "teacher_screen-writing": {
+        "precision": 0.9683257918552036,
+        "recall": 0.9596412556053812,
+        "f1-score": 0.963963963963964,
+        "support": 669.0
+      },
+      "teacher_talk": {
+        "precision": 0.025396825396825397,
+        "recall": 0.03502626970227671,
+        "f1-score": 0.02944423997055576,
+        "support": 1142.0
+      },
+      "teacher_teacher": {
+        "precision": 0.10927717700626068,
+        "recall": 0.11442193087008343,
+        "f1-score": 0.11179039301310044,
+        "support": 1678.0
+      },
+      "accuracy": 0.5629490659428389,
+      "macro avg": {
+        "precision": 0.5427838007500881,
+        "recall": 0.5848443691848857,
+        "f1-score": 0.5510475597924385,
+        "support": 25052.0
+      },
+      "weighted avg": {
+        "precision": 0.5923021153169186,
+        "recall": 0.5629490659428389,
+        "f1-score": 0.5662268131584419,
+        "support": 25052.0
+      }
+    }
+  }
+}

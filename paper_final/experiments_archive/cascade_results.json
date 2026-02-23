@@ -1,0 +1,39 @@
+{
+  "role_classifier": {
+    "accuracy": 68.97996150798143
+  },
+  "student_action": {
+    "accuracy": 69.16701417848206,
+    "classes": [
+      "discuss",
+      "hand-raising",
+      "read",
+      "stand",
+      "talk",
+      "write"
+    ]
+  },
+  "teacher_action": {
+    "accuracy": 69.15473755964554,
+    "classes": [
+      "answer",
+      "blackboard-writing",
+      "guide",
+      "screen-writing",
+      "talk",
+      "teacher"
+    ]
+  },
+  "environment_action": {
+    "accuracy": 97.78852798894263,
+    "classes": [
+      "blackboard",
+      "screen"
+    ]
+  },
+  "cascade": {
+    "role_accuracy": 68.97996150798143,
+    "overall_accuracy": 49.11883467300653,
+    "total_time_hours": 31.382068338857756
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "flat_9class": {
+    "mAP50": 0.2634797311137971,
+    "mAP50_95": 0.22001410519085288,
+    "precision": 0.271105538984712,
+    "recall": 0.4314574805396376,
+    "time_hours": 5.254088584052192,
+    "per_class_mAP50": {
+      "hand-raising": 0.3635577328958765,
+      "read": 0.16898279000220504,
+      "write": 0.23843710596285578,
+      "teacher_talk": 0.18655777977343993,
+      "teacher_guide": 0.4358777595487406,
+      "teacher_answer": 0.589223355746208,
+      "teacher_blackboard-writing": 0.25686067296224546,
+      "blackboard": 0.12234266676134291,
+      "screen": 0.00947771637125968
+    }
+  },
+  "specialized": {
+    "student_mAP50": 0.6962552855551426,
+    "teacher_mAP50": 0.6396353126477503,
+    "environment_mAP50": 0.988146602861339,
+    "avg_mAP50": 0.7746790670214107
+  },
+  "classifier": {
+    "best_accuracy": 50.208872090710166,
+    "time_hours": 1.4874311014678743,
+    "model_path": "C:\\Users\\pc\\Desktop\\SCB\\role_classifier_best.pt"
+  }
+}

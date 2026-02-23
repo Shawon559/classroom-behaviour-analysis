@@ -1,0 +1,59 @@
+{
+  "SCB5_A": {
+    "subset": "SCB5_A",
+    "name": "Student Behaviors (Paper SCB5-A)",
+    "model": "yolov8s.pt",
+    "classes": 3,
+    "class_names": [
+      "hand-raising",
+      "read",
+      "write"
+    ],
+    "target_mAP50": 0.74,
+    "achieved_mAP50": 0.6962552855551426,
+    "achieved_mAP50_95": 0.5350068292840143,
+    "precision": 0.6733640398782444,
+    "recall": 0.6585937880169715,
+    "time_hours": 4.829858618444867,
+    "matched_paper": true
+  },
+  "SCB5_B": {
+    "subset": "SCB5_B",
+    "name": "Environment (Paper SCB5-B)",
+    "model": "yolov8s.pt",
+    "classes": 2,
+    "class_names": [
+      "blackboard",
+      "screen"
+    ],
+    "target_mAP50": 0.987,
+    "achieved_mAP50": 0.988146602861339,
+    "achieved_mAP50_95": 0.9603544654650596,
+    "precision": 0.9659280577900389,
+    "recall": 0.9610181396775896,
+    "time_hours": 1.2388272866937848,
+    "matched_paper": true
+  },
+  "SCB5_teacher": {
+    "subset": "SCB5_teacher",
+    "name": "Teacher Behaviors",
+    "model": "yolov8s.pt",
+    "classes": 4,
+    "class_names": [
+      "talk",
+      "guide",
+      "answer",
+      "blackboard-writing"
+    ],
+    "target_mAP50": 0.86,
+    "achieved_mAP50": 0.6396353126477503,
+    "achieved_mAP50_95": 0.5629724942475495,
+    "precision": 0.7074365591045139,
+    "recall": 0.6731915252519137,
+    "time_hours": 15.064526545670297,
+    "matched_paper": false
+  },
+  "_summary": {
+    "all_matched": false
+  }
+}

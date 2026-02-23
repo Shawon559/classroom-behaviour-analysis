@@ -1,0 +1,32 @@
+{
+  "background_sensitivity": {
+    "flat": {
+      "original": 53.65,
+      "blur_11": 53.7,
+      "blur_21": 49.1,
+      "blur_51": 33.5
+    },
+    "hierarchical": {
+      "original": 57.3,
+      "blur_11": 56.9,
+      "blur_21": 50.2,
+      "blur_51": 34.65
+    }
+  },
+  "counterfactual_masking": {
+    "flat": {
+      "original": 53.65,
+      "top_half": 29.0,
+      "bottom_half": 32.65,
+      "center_person": 31.05,
+      "border": 20.7
+    },
+    "hierarchical": {
+      "original": 57.3,
+      "top_half": 38.2,
+      "bottom_half": 45.65,
+      "center_person": 40.25,
+      "border": 36.8
+    }
+  }
+}

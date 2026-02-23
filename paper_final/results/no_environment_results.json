@@ -1,0 +1,9 @@
+{
+  "flat": {
+    "accuracy": 52.55867794986428
+  },
+  "hierarchical": {
+    "accuracy": 56.29091489701421
+  },
+  "training_time_hours": 26.70386776652601
+}

@@ -1,0 +1,59 @@
+# Dataset (too large for GitHub - ~7GB)
+data/archive.zip
+data/SCB-Dataset/
+data/processed/
+data/yolo_mini/
+data/role_mini/
+data/flat_mini/
+data/flat_medium/
+data/role_medium/
+data/yolo_unified/
+data/flat_9class/
+data/hierarchy_*/
+data/paper_*/
+data/classification/
+
+# Model checkpoints (too large - ~95-300MB each)
+models/*.pt
+models/*.pth
+models/cascade/
+
+# YOLO training runs
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+*.egg-info/
+dist/
+build/
+
+# Environments
+.env
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Claude settings (local only)
+.claude/
+
+# Logs
+logs/
+*.log
+*.csv
+
+# Keep paper_final folder EXCEPT models
+paper_final/models/
+
+# But keep everything else in paper_final
+!paper_final/results/
+!paper_final/figures/
+!paper_final/*.md
+!paper_final/data_info/
+!paper_final/experiments_archive/
