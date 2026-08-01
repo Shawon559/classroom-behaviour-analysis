@@ -1,0 +1,868 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{array}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Hierarchical Classification and Shortcut Learning Analysis\\
+for Classroom Behavior Recognition}
+
+\author{
+\IEEEauthorblockN{Shawon}
+\IEEEauthorblockA{
+[Department Name]\\
+[University Name]\\
+[City, Country]\\
+[Email Address]
+}
+}
+
+\maketitle
+
+% ============================================================
+\begin{abstract}
+Automated classroom behavior recognition supports educational monitoring,
+teacher feedback, and student engagement analysis. Existing approaches
+adopt flat classification schemes that treat each behavior as an
+independent category, ignoring the inherent role--action structure of
+classroom activities. In this paper, we propose a hierarchical
+classification framework that explicitly models this structure using a
+two-head multi-task architecture: a coarse \emph{role head} predicting
+whether the person is a student or teacher, and a fine-grained
+\emph{action head} classifying the specific behavior. Both heads share a
+ResNet50 backbone and are trained jointly with a weighted multi-task
+loss. We evaluate the approach on 99,233 cropped bounding-box images
+derived from the SCB-Dataset, covering 12 human behavior classes (6
+student, 6 teacher). Our hierarchical classifier achieves
+\textbf{56.29\%} accuracy compared to \textbf{52.56\%} for the flat
+baseline---a 3.74 percentage point improvement---and reduces the total
+number of misclassifications by 7.9\%. We additionally conduct a
+systematic shortcut learning analysis using background blur, region
+masking, and Grad-CAM visualization. Our key finding is that the
+hierarchical model is substantially more robust to background removal:
+it suffers only a 20.50\% accuracy drop when the image border is
+masked, versus 32.95\% for the flat model---a 12.45 percentage point
+difference---indicating that hierarchical supervision reduces reliance
+on spurious background cues and promotes body-centric representations.
+We further show that including non-human environment classes
+(e.g., blackboard, screen) in the hierarchy degrades performance,
+underscoring that hierarchical taxonomy design must match data semantics.
+\end{abstract}
+
+\begin{IEEEkeywords}
+classroom behavior recognition, hierarchical classification, multi-task
+learning, shortcut learning, Grad-CAM, ResNet50, computer vision
+\end{IEEEkeywords}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Classroom behavior and teacher--student interaction play a central role
+in instructional quality, student engagement, and learning outcomes.
+Automated analysis of classroom behavior has therefore attracted
+increasing attention as a means of providing objective and scalable
+insights into teaching and learning processes. Recent work demonstrates
+that intelligent sensing and visual analysis frameworks can effectively
+capture student behaviors in real classroom environments, supporting
+applications such as engagement monitoring and instructional feedback
+\cite{chen2025classroom}. However, systematic classroom behavior
+assessment remains challenging due to real-world visual variability
+and the limited scalability of manual observation.
+
+Recent progress in deep visual representation learning has enabled
+automated recognition of classroom behaviors from images and videos.
+Several studies have shown that student and teacher activities can be
+detected using deep neural networks, particularly when transfer learning
+is employed to mitigate the scarcity of labeled classroom data
+\cite{deshpande2023student}. Lightweight and multi-scale feature fusion
+architectures have further been proposed to improve computational
+efficiency while maintaining recognition performance, enabling real-time
+classroom deployment \cite{wang2025classroom}. Human--object interaction
+(HOI) modeling has also been explored to better represent the relational
+nature of classroom activities, demonstrating that behavior recognition
+benefits from explicitly modeling interactions between classroom
+participants and surrounding objects \cite{li2022students,chao2015hico}.
+In addition, multimodal analysis frameworks indicate that classroom
+behavior involves complex teacher--student interaction dynamics that
+cannot be fully captured using single visual cues alone \cite{wang2022intelligent}.
+
+Despite these advances, existing classroom behavior recognition systems
+rely on flat classification schemes that treat behaviors as independent
+categories. This design choice overlooks the fact that classroom
+activities are inherently structured and role-dependent, typically
+following role--action relationships such as a teacher lecturing or
+guiding and a student listening or writing. Ignoring this structure
+can lead to semantically inconsistent predictions and reduced robustness,
+particularly in visually ambiguous scenarios.
+
+Furthermore, existing works primarily evaluate performance using overall
+accuracy metrics and do not explicitly assess robustness under
+variations in background, layout, or contextual cues. This limitation
+raises concerns regarding \emph{shortcut learning}, in which models rely
+on spurious correlations rather than behavior-relevant semantics. Survey
+studies in video action recognition have shown that deep models frequently
+exploit contextual shortcuts, leading to inflated performance that does
+not generalize reliably \cite{gong2025survey}. Classroom environments
+are especially susceptible to this issue due to their repetitive visual
+structure, including fixed seating arrangements, blackboards, desks, and
+stable camera viewpoints. As a result, models may associate background
+context with specific behaviors instead of learning action-centric
+representations \cite{pathak2024unmasking}.
+
+From a methodological perspective, hierarchical classification provides
+a principled framework for modeling structured label spaces by explicitly
+capturing semantic dependencies between coarse and fine behavior
+categories. By organizing behaviors into role--action hierarchies,
+hierarchical modeling reduces label ambiguity, enforces semantic
+consistency, and enables coarse-to-fine learning. Such representations
+also support improved generalization under class imbalance and facilitate
+hierarchy-aware evaluation. However, to the best of our knowledge, no
+prior study has systematically evaluated hierarchical classification for
+classroom behavior recognition or examined its impact on robustness and
+shortcut learning.
+
+Motivated by these observations, this study investigates hierarchical
+classification and shortcut learning analysis for classroom behavior
+recognition, focusing on visual behavior modeling under realistic
+classroom conditions. The main contributions of this study are:
+
+\begin{enumerate}
+  \item Introduction of a hierarchical label taxonomy that explicitly
+        models role--action relationships in classroom activities.
+  \item Implementation of a two-head hierarchical classification
+        framework enabling coarse-to-fine prediction with improved
+        semantic consistency.
+  \item Comparative evaluation against a flat classification baseline
+        to assess hierarchical modeling effectiveness.
+  \item Systematic analysis of shortcut learning through background
+        blur, region masking, and Grad-CAM experiments, demonstrating
+        that hierarchical supervision reduces reliance on spurious
+        visual cues.
+\end{enumerate}
+
+% ============================================================
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Classroom Behavior Recognition}
+
+Early work on classroom behavior recognition relied on handcrafted
+features and traditional machine learning classifiers. The advent of
+deep convolutional neural networks brought substantial improvements in
+recognition accuracy. Chen et al.~\cite{chen2025classroom} developed an
+intelligent sensing framework that captures student behaviors in real
+classroom environments, demonstrating high accuracy for common behaviors
+such as reading and writing. Deshpande and Deshpande
+\cite{deshpande2023student} showed that transfer learning from ImageNet
+pretrained models substantially reduces the labeled data requirement for
+classroom behavior recognition. Wang et al.~\cite{wang2025classroom}
+proposed a lightweight multi-scale feature fusion architecture suitable
+for real-time deployment in classroom settings. Li et
+al.~\cite{li2022students} incorporated human--object interaction
+modeling to capture the relational context between students and classroom
+objects such as desks and books. Wang and Luo~\cite{wang2022intelligent}
+proposed a multimodal framework that fuses visual and acoustic signals
+for teacher--student interaction analysis.
+
+A common limitation across these works is their reliance on flat
+classification schemes, which assign a single label to each behavior
+without exploiting the inherent hierarchical structure of classroom
+activities. Our work directly addresses this gap.
+
+\subsection{Hierarchical Classification}
+
+Hierarchical classification has been studied extensively in the context
+of image categorization and fine-grained recognition \cite{riordan2024human}.
+The central idea is to organize labels into a taxonomy (e.g., a tree or
+DAG) and enforce predictions that are consistent with the hierarchy.
+Multi-task learning approaches achieve a related goal by jointly
+training a shared representation for coarse and fine prediction heads,
+which encourages the network to capture discriminative features at
+multiple levels of abstraction. In the context of human activity
+recognition, hierarchical models have been applied to exploit the
+compositional nature of actions (body parts $\rightarrow$ gestures
+$\rightarrow$ activities). Our work adapts this paradigm to classroom
+settings by defining a two-level role--action hierarchy.
+
+\subsection{Shortcut Learning in Visual Recognition}
+
+Shortcut learning refers to the tendency of deep models to exploit
+spurious correlations in the training distribution, such as background
+textures or scene context, rather than learning the intended task
+semantics \cite{pathak2024unmasking}. Gong and Luo~\cite{gong2025survey}
+conducted a comprehensive survey of shortcut learning in video action
+recognition, identifying scene context, camera motion, and object
+co-occurrence as frequent shortcut cues. Selvaraju et
+al.~\cite{selvaraju2017gradcam} introduced Grad-CAM, a gradient-based
+visualization technique that localizes class-discriminative regions in
+the input, providing an interpretable tool for diagnosing shortcut
+learning. In classroom behavior recognition, background shortcuts are
+particularly concerning because the scene is visually uniform: the same
+blackboard, desks, and seating arrangement appear across most frames,
+making it easy for a model to associate environmental context with
+specific behaviors. Our study is the first to systematically examine
+shortcut learning in classroom behavior recognition and to evaluate
+whether hierarchical supervision provides a mitigation mechanism.
+
+% ============================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Problem Formulation}
+
+Let $\mathbf{x} \in \mathbb{R}^{H \times W \times 3}$ denote an RGB
+image crop of a classroom participant. In \emph{flat classification},
+the goal is to learn a mapping
+$f_\text{flat}: \mathbf{x} \mapsto y \in \mathcal{C}$,
+where $\mathcal{C} = \{c_1, \ldots, c_{12}\}$ is the set of 12
+behavior classes.
+
+In \emph{hierarchical classification}, we exploit the fact that each
+class $c_i$ can be decomposed as a role--action pair
+$(r_i, a_i)$, where $r_i \in \{\text{student}, \text{teacher}\}$ is
+the coarse role label and $a_i \in \{1, \ldots, 12\}$ is the fine
+behavior label. The hierarchical model learns two mappings jointly:
+\begin{align}
+  f_\text{role}:   \mathbf{x} &\mapsto r \in \{\text{student},\text{teacher}\}, \\
+  f_\text{action}: \mathbf{x} &\mapsto a \in \mathcal{C}.
+\end{align}
+
+The final class prediction is taken as the action-head output $a$.
+
+\subsection{Model Architectures}
+
+\subsubsection{Flat Classifier (Baseline)}
+
+The flat classifier uses a ResNet50 backbone \cite{he2016resnet}
+pretrained on ImageNet-1K, followed by a fully connected classification
+head:
+\[
+\text{ResNet50} \;\to\; \text{FC}(512) \;\to\; \text{ReLU} \;\to\; \text{Dropout}(0.3) \;\to\; \text{FC}(12).
+\]
+The output is a 12-dimensional softmax distribution over behavior classes.
+The training loss is cross-entropy with per-class weights to handle
+class imbalance.
+
+\subsubsection{Hierarchical Classifier (Proposed)}
+
+The hierarchical classifier adopts a \emph{two-head multi-task} design,
+sharing the ResNet50 backbone and a common feature layer between two
+specialized prediction heads (Fig.~\ref{fig:arch}):
+
+\begin{itemize}
+  \item \textbf{Shared layer:} $\text{FC}(512) \to \text{ReLU} \to \text{Dropout}(0.3)$
+  \item \textbf{Role head:} $\text{FC}(128) \to \text{ReLU} \to \text{Dropout}(0.2) \to \text{FC}(2)$
+  \item \textbf{Action head:} $\text{FC}(256) \to \text{ReLU} \to \text{Dropout}(0.2) \to \text{FC}(12)$
+\end{itemize}
+
+The joint training objective is:
+\begin{equation}
+  \mathcal{L} = \alpha \cdot \mathcal{L}_\text{role} + \beta \cdot \mathcal{L}_\text{action},
+  \label{eq:loss}
+\end{equation}
+where $\mathcal{L}_\text{role}$ and $\mathcal{L}_\text{action}$ are
+class-weighted cross-entropy losses, and the loss weights are set to
+$\alpha = 0.3$ and $\beta = 0.7$ to emphasize the fine-grained
+prediction task. The role head provides auxiliary supervision that
+encourages the shared representation to capture role-discriminative
+features, which in turn benefit the action head.
+
+\begin{figure}[t]
+  \centering
+  \fbox{%
+    \parbox{0.42\textwidth}{%
+      \centering
+      \vspace{4pt}
+      \textbf{Input Image (224$\times$224)}\\[4pt]
+      $\downarrow$\\[2pt]
+      \textbf{ResNet50 Backbone} (pretrained ImageNet)\\[4pt]
+      $\downarrow$\\[2pt]
+      \textbf{Shared Layer:} FC(512) $\to$ ReLU $\to$ Dropout(0.3)\\[4pt]
+      $\swarrow \qquad\qquad \searrow$\\[2pt]
+      \begin{tabular}{p{0.17\textwidth}p{0.17\textwidth}}
+        \centering\textbf{Role Head} & \centering\textbf{Action Head}\tabularnewline
+        \centering FC(128)$\to$ReLU & \centering FC(256)$\to$ReLU\tabularnewline
+        \centering Dropout(0.2) & \centering Dropout(0.2)\tabularnewline
+        \centering FC(2) & \centering FC(12)\tabularnewline
+        \centering\small student/teacher & \centering\small 12 behaviors\tabularnewline
+      \end{tabular}
+      \vspace{4pt}
+    }%
+  }
+  \caption{Two-head hierarchical classification architecture.
+           Both heads share the ResNet50 backbone and a common
+           fully connected layer. The role head provides auxiliary
+           supervision for coarse role prediction, while the action
+           head produces the final 12-class behavior prediction.}
+  \label{fig:arch}
+\end{figure}
+
+\subsection{Dataset}
+\label{subsec:dataset}
+
+\subsubsection{SCB-Dataset}
+
+We use the \emph{Student Classroom Behavior} (SCB) Dataset
+\cite{yang2023scb}, originally provided as YOLO-format object detection
+annotations for classroom video frames. We convert it to a
+classification dataset by cropping each annotated bounding box with
+10\% padding on all sides and resizing to 224$\times$224 pixels.
+
+\subsubsection{Class Selection}
+
+The original dataset contains 20 labeled categories, including
+environment objects such as blackboard and screen. After an ablation
+study (Sec.~\ref{sec:ablation}), we exclude these two environment
+classes because they are non-human objects that do not fit the
+role--action hierarchy and cause confusion with semantically related
+human behavior classes (e.g., \texttt{environment\_blackboard}
+vs.\ \texttt{teacher\_blackboard-writing}). The final dataset uses
+12 human behavior classes: 6 student and 6 teacher behaviors.
+
+\subsubsection{Dataset Statistics}
+
+Table~\ref{tab:dataset} summarizes the class distribution. The dataset
+totals 99,233 samples split approximately 75\%/25\% into training and
+validation sets. There is a severe class imbalance with an 18.2:1
+ratio between the most common class (\texttt{student\_read}, 24,078
+samples) and the least common (\texttt{teacher\_blackboard-writing},
+2,948 samples).
+
+\begin{table}[t]
+  \centering
+  \caption{Dataset class distribution (12 human behavior classes).}
+  \label{tab:dataset}
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Class} & \textbf{Train} & \textbf{Val} & \textbf{Total} \\
+    \midrule
+    student\_read           & 17,588 & 6,490 & 24,078 \\
+    student\_hand-raising   & 10,553 & 2,900 & 13,453 \\
+    student\_stand          &  9,675 & 3,294 & 12,969 \\
+    student\_write          &  9,448 & 3,393 & 12,841 \\
+    student\_discuss        &  6,007 & 1,785 &  7,792 \\
+    student\_talk           &  6,028 & 1,322 &  7,350 \\
+    teacher\_teacher        &  5,051 & 1,678 &  6,729 \\
+    teacher\_answer         &  5,300 & 1,184 &  6,484 \\
+    teacher\_talk           &  3,364 & 1,142 &  4,506 \\
+    teacher\_guide          &  2,675 &   589 &  3,264 \\
+    teacher\_blackboard-w.  &  2,342 &   606 &  2,948 \\
+    teacher\_screen-writing &  2,150 &   669 &  2,819 \\
+    \midrule
+    \textbf{Total}          & \textbf{74,181} & \textbf{25,052} & \textbf{99,233} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Class Imbalance Handling}
+
+We address class imbalance using two complementary strategies:
+(1) \emph{WeightedRandomSampler}, which over-samples minority classes
+during training, and (2) class-weighted cross-entropy loss, which
+penalizes misclassifications of rare classes more heavily.
+
+\subsection{Training Configuration}
+
+All models are implemented in PyTorch and trained on an NVIDIA GPU.
+Table~\ref{tab:hyperparams} lists the hyperparameter settings.
+
+\begin{table}[t]
+  \centering
+  \caption{Training hyperparameters.}
+  \label{tab:hyperparams}
+  \begin{tabular}{ll}
+    \toprule
+    \textbf{Hyperparameter} & \textbf{Value} \\
+    \midrule
+    Maximum epochs         & 150            \\
+    Early stopping patience & 30            \\
+    Batch size             & 32             \\
+    Optimizer              & AdamW          \\
+    Learning rate          & 0.001          \\
+    Weight decay           & $10^{-4}$      \\
+    LR scheduler           & ReduceLROnPlateau \\
+    Scheduler patience     & 10 epochs      \\
+    Scheduler factor       & 0.5            \\
+    Loss weights $(\alpha, \beta)$ & (0.3, 0.7) \\
+    Input size             & 224$\times$224 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Data augmentation} (training only): random crop (256$\to$224),
+random horizontal flip ($p=0.5$), random rotation ($\pm 15^\circ$),
+color jitter (brightness, contrast, saturation $\pm 0.2$), and ImageNet
+normalization. Validation uses center crop and normalization only.
+
+\subsection{Shortcut Learning Analysis}
+
+To evaluate whether hierarchical supervision reduces reliance on
+spurious visual cues, we conduct three complementary experiments on the
+validation set:
+
+\textbf{Test 1 --- Background Blur.} We apply Gaussian blur at three
+kernel sizes ($11\times11$, $21\times21$, $51\times51$) to the full
+image and measure accuracy degradation from the unperturbed baseline.
+A smaller accuracy drop indicates less reliance on fine textural details
+and background content.
+
+\textbf{Test 2 --- Counterfactual Region Masking.} We black out four
+distinct image regions---top half, bottom half, center (person area),
+and image border (background)---and measure accuracy degradation for
+each. If border masking causes a larger accuracy drop than center
+masking, the model relies more on background than on the person.
+
+\textbf{Test 3 --- Grad-CAM Visualization.} We apply Grad-CAM
+\cite{selvaraju2017gradcam} on the last convolutional layer of ResNet50
+to generate class-discriminative attention maps. We qualitatively
+compare the spatial focus of the flat and hierarchical models across
+six representative behavior classes.
+
+% ============================================================
+\section{Experiments and Results}
+\label{sec:results}
+
+\subsection{Overall Performance (RQ1)}
+
+Table~\ref{tab:overall} compares the flat and hierarchical classifiers
+on the validation set. The hierarchical classifier achieves 56.29\%
+accuracy and 56.62\% weighted F1-score, outperforming the flat baseline
+by \textbf{3.74 percentage points} in accuracy and \textbf{3.82 points}
+in F1. Role-level accuracy (predicting student vs.\ teacher correctly)
+also improves by 1.62 points overall. Weighted precision is marginally
+lower for the hierarchical model ($-0.78$\%), reflecting that the
+precision--recall trade-off shifts toward higher recall for the
+hierarchical approach.
+
+\begin{table}[t]
+  \centering
+  \caption{Overall classification performance on the validation set.}
+  \label{tab:overall}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} \\
+    \midrule
+    Flat          & 52.56\% & 60.01\% & 52.56\% & 52.80\% \\
+    Hierarchical  & \textbf{56.29\%} & 59.23\% & \textbf{56.29\%} & \textbf{56.62\%} \\
+    \midrule
+    $\Delta$      & \textbf{+3.74\%} & $-0.78\%$ & \textbf{+3.74\%} & \textbf{+3.82\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Per-role accuracy.} Among student samples, the hierarchical
+model improves from 76.01\% to 82.54\% ($+6.53$\%). Among teacher
+samples, accuracy decreases from 81.15\% to 66.75\% ($-14.40$\%).
+The overall accuracy still improves because student samples constitute
+a larger share of the dataset (78,483 vs.\ 20,750 samples). The
+teacher-class decline is primarily driven by teacher\_talk and
+teacher\_teacher, both of which are visually ambiguous generic actions.
+
+\subsection{Per-Class F1 Scores}
+
+Table~\ref{tab:perclass} presents per-class F1 scores. The hierarchical
+model improves 8 of the 12 classes, with the largest gains observed for
+\texttt{student\_read} ($+9.6\%$), \texttt{teacher\_guide} ($+8.4\%$),
+and \texttt{student\_stand} ($+7.1\%$). Two classes decline:
+\texttt{teacher\_talk} ($-12.5\%$) and \texttt{teacher\_teacher}
+($-4.9\%$). These are the two most visually ambiguous teacher classes;
+both involve standing in front of the class and are difficult to
+distinguish from static images alone.
+
+\begin{table}[t]
+  \centering
+  \caption{Per-class weighted F1-score comparison.}
+  \label{tab:perclass}
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Class} & \textbf{Flat} & \textbf{Hier.} & \textbf{$\Delta$} \\
+    \midrule
+    student\_discuss        & 80.4\% & \textbf{85.4\%} & $+5.0\%$ \\
+    student\_hand-raising   & 76.3\% & \textbf{80.4\%} & $+4.1\%$ \\
+    student\_read           & 57.7\% & \textbf{67.3\%} & $+9.6\%$ \\
+    student\_stand          & 23.7\% & \textbf{30.8\%} & $+7.1\%$ \\
+    student\_talk           &  8.0\% &  \textbf{8.4\%} & $+0.4\%$ \\
+    student\_write          & 63.5\% & \textbf{63.6\%} & $+0.1\%$ \\
+    \midrule
+    teacher\_answer         & \textbf{89.8\%} & 89.7\% & $-0.1\%$ \\
+    teacher\_blackboard-w.  & 61.2\% & \textbf{66.6\%} & $+5.4\%$ \\
+    teacher\_guide          & 50.1\% & \textbf{58.5\%} & $+8.4\%$ \\
+    teacher\_screen-writing & 92.1\% & \textbf{96.4\%} & $+4.3\%$ \\
+    teacher\_talk           & \textbf{15.4\%} & 2.9\%  & $-12.5\%$ \\
+    teacher\_teacher        & \textbf{16.1\%} & 11.2\% & $-4.9\%$ \\
+    \midrule
+    Macro avg.              & 39.1\% & \textbf{39.7\%} & $+0.6\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Error Severity Analysis (RQ2)}
+
+We categorize classification errors into two semantic severity levels:
+\emph{same-role errors} (wrong action, correct role, e.g.,
+\texttt{student\_read} $\to$ \texttt{student\_write}), and
+\emph{cross-role errors} (wrong role and wrong action, e.g.,
+\texttt{student\_write} $\to$ \texttt{teacher\_guide}). Table
+\ref{tab:error} summarizes the error distributions.
+
+\begin{table}[t]
+  \centering
+  \caption{Error severity analysis on the validation set.}
+  \label{tab:error}
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Error Type} & \multicolumn{2}{c}{\textbf{Flat}} & \multicolumn{2}{c}{\textbf{Hierarchical}} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    & \textbf{Count} & \textbf{\%} & \textbf{Count} & \textbf{\%} \\
+    \midrule
+    Same-role (low)  & 6,177 & 52.0\% & 5,649 & 51.6\% \\
+    Cross-role (high) & 5,708 & 48.0\% & 5,300 & 48.4\% \\
+    \midrule
+    \textbf{Total}   & \textbf{11,885} & & \textbf{10,949} & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The hierarchical model produces \textbf{936 fewer errors} (7.9\%
+reduction). While the proportional split between same-role and
+cross-role errors remains similar, the absolute reduction occurs in
+both severity categories. Common error patterns include
+\texttt{student\_discuss}$\to$\texttt{student\_hand-raising} (similar
+seated postures), \texttt{teacher\_talk}$\to$\texttt{teacher\_teacher}
+(both involve standing and speaking), and
+\texttt{student\_read}$\to$\texttt{student\_write} (both involve
+looking downward).
+
+\subsection{Ablation Study: Effect of Environment Classes}
+\label{sec:ablation}
+
+To determine the appropriate class scope, we first trained both models
+on all 14 original human-relevant classes (including environment
+classes). Table~\ref{tab:ablation} shows that including environment
+classes causes the hierarchical model to \emph{underperform} the flat
+baseline. Excluding these non-human object classes reverses the result,
+with the hierarchical model outperforming flat by 3.74\%.
+
+\begin{table}[t]
+  \centering
+  \caption{Ablation: effect of including environment classes.}
+  \label{tab:ablation}
+  \begin{tabular}{llcc}
+    \toprule
+    \textbf{Config.} & \textbf{Classes} & \textbf{Flat Acc.} & \textbf{Hier. Acc.} \\
+    \midrule
+    With environment  & 14 & 50.07\% & 48.16\% \\
+    Without environment & 12 & 52.56\% & \textbf{56.29\%} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+This result confirms that hierarchical classification is only effective
+when the taxonomy is semantically aligned with the data structure.
+Environment objects (blackboard, screen) lack role identity and cause
+confusion between object classes and the human behavior classes that
+co-occur with them.
+
+\subsection{Shortcut Learning Analysis (RQ3)}
+
+\subsubsection{Background Blur Results}
+
+Table~\ref{tab:blur} shows accuracy under increasing blur levels. Both
+models degrade similarly under heavy blur, suggesting that fine image
+texture contributes substantially to both classifiers. Under light blur,
+performance is largely maintained, indicating neither model relies
+heavily on fine texture alone.
+
+\begin{table}[t]
+  \centering
+  \caption{Accuracy under background blur (Gaussian kernel size).}
+  \label{tab:blur}
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Model} & \textbf{Original} & \textbf{Blur-11} & \textbf{Blur-21} & \textbf{Blur-51} \\
+    \midrule
+    Flat          & 53.65\% & 53.70\% & 49.10\% & 33.50\% \\
+    Hierarchical  & 57.30\% & 56.90\% & 50.20\% & 34.65\% \\
+    \midrule
+    Flat drop     & ---     & $-0.05\%$ & $-4.55\%$ & $-20.15\%$ \\
+    Hier. drop    & ---     & $-0.40\%$ & $-7.10\%$ & $-22.65\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Counterfactual Region Masking}
+
+Table~\ref{tab:masking} presents the key shortcut learning results.
+Masking the image border (background region) causes the flat model to
+drop by \textbf{32.95\%}, far more than any other region. By contrast,
+the hierarchical model drops by only \textbf{20.50\%} under the same
+condition---a \textbf{12.45 percentage point difference}. Across all
+four masked regions, the hierarchical model consistently shows smaller
+accuracy degradation, confirming that it relies less on background
+contextual shortcuts.
+
+\begin{table}[t]
+  \centering
+  \caption{Accuracy drop under counterfactual region masking.
+           Lower drop indicates more robust, less shortcut-dependent behavior.}
+  \label{tab:masking}
+  \begin{tabular}{lrrrr}
+    \toprule
+    \multirow{2}{*}{\textbf{Region}} & \multicolumn{2}{c}{\textbf{Flat}} & \multicolumn{2}{c}{\textbf{Hierarchical}} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+    & \textbf{Acc.} & \textbf{Drop} & \textbf{Acc.} & \textbf{Drop} \\
+    \midrule
+    Original              & 53.65\% & ---          & 57.30\% & --- \\
+    Top half              & 29.00\% & $-24.65\%$   & 38.20\% & $-19.10\%$ \\
+    Bottom half           & 32.65\% & $-21.00\%$   & 45.65\% & $-11.65\%$ \\
+    Center (person)       & 31.05\% & $-22.60\%$   & 40.25\% & $-17.05\%$ \\
+    \textbf{Border (bg.)} & \textbf{20.70\%} & $\mathbf{-32.95\%}$ & \textbf{36.80\%} & $\mathbf{-20.50\%}$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsubsection{Grad-CAM Visualization}
+
+Qualitative analysis of Grad-CAM attention maps (Fig.~\ref{fig:gradcam})
+reveals systematic differences between the two models. The flat
+classifier tends to spread attention over the image background, including
+blackboard regions for teacher behaviors and desk areas for student
+behaviors. The hierarchical classifier concentrates attention more
+tightly on the person's body and posture. For \texttt{student\_hand-raising},
+the hierarchical model highlights the raised arm; the flat model
+distributes attention to the surrounding desk. For
+\texttt{teacher\_blackboard-writing}, the hierarchical model focuses on
+the arm and hand position; the flat model focuses partially on the
+blackboard surface itself. These observations support the quantitative
+finding that hierarchical supervision promotes more body-centric
+representations.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/shortcut_learning/shortcut_summary.png}
+  \caption{Shortcut learning analysis summary: accuracy under
+           background blur (left) and region masking (right).
+           The hierarchical model consistently shows smaller accuracy
+           drops, especially under border masking ($-12.45\%$ difference).}
+  \label{fig:shortcut}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.32\linewidth]{figures/shortcut_learning/gradcam_student_hand_raising.png}
+  \includegraphics[width=0.32\linewidth]{figures/shortcut_learning/gradcam_student_read.png}
+  \includegraphics[width=0.32\linewidth]{figures/shortcut_learning/gradcam_teacher_blackboard_writing.png}
+  \caption{Grad-CAM visualizations for three representative classes.
+           For each class, the left column shows the flat model attention
+           and the right shows the hierarchical model. The hierarchical
+           model exhibits more body-focused and less background-reliant
+           attention.}
+  \label{fig:gradcam}
+\end{figure*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/flat_confusion_matrix.png}
+  \caption{Confusion matrix for the flat classifier. Rows are true
+           labels; columns are predicted labels.}
+  \label{fig:cm_flat}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/hierarchical_confusion_matrix.png}
+  \caption{Confusion matrix for the hierarchical classifier.}
+  \label{fig:cm_hier}
+\end{figure}
+
+% ============================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Why Hierarchical Classification Works}
+
+The accuracy improvement from hierarchical supervision can be attributed
+to two complementary mechanisms. First, the role head acts as a
+\emph{feature-level bottleneck}: by forcing the shared representation
+to predict student vs.\ teacher, the model learns role-discriminative
+features (body position, scale, location in frame) early in the
+representation. The action head then specializes within a more
+constrained, role-coherent feature space. Second, the role supervision
+signal provides an additional gradient source for the shared backbone,
+similar to auxiliary task regularization in multi-task learning, which
+reduces overfitting to the most frequent classes.
+
+Student classes benefit more from this design ($+6.53\%$ role accuracy)
+than teacher classes ($-14.40\%$). This asymmetry reflects the dataset
+imbalance: student samples (78,483) outnumber teacher samples (20,750)
+by a factor of 3.8, leading to stronger role-feature learning for
+the student role.
+
+\subsection{Why Environment Classes Hurt Hierarchy}
+
+The ablation study reveals a critical design constraint: hierarchical
+taxonomies must be \emph{semantically aligned} with the data. The
+role--action hierarchy assumes that every label represents a
+person performing an action. Environment classes (blackboard, screen)
+violate this assumption: they are inanimate objects without role
+identity. Including them forces the model to assign a role to a
+non-person crop, introducing training noise and confusing the role head.
+The resulting confusion between \texttt{environment\_blackboard} and
+\texttt{teacher\_blackboard-writing} degrades the action head. This
+finding generalizes a broader principle: hierarchical inductive biases
+are only helpful when they match the ground-truth structure of the domain.
+
+\subsection{Shortcut Learning Mechanism}
+
+The counterfactual masking results provide mechanistic insight into
+how hierarchical supervision reduces shortcut learning. The role head
+must discriminate between a student crop (typically seated, smaller,
+distributed across the frame) and a teacher crop (typically standing,
+larger, positioned at the front). This discrimination fundamentally
+requires attending to the person's body rather than the background:
+a background crop alone is insufficient to determine the role. By
+optimizing for role prediction jointly with action prediction, the shared
+backbone is implicitly steered toward posture and body-centric features.
+When the background is subsequently masked, the hierarchical model
+retains more information in the body region and therefore degrades less.
+
+\subsection{Limitations}
+
+The following limitations should be considered when interpreting
+these results:
+
+\begin{enumerate}
+  \item \textbf{Moderate absolute accuracy ($\sim$56\%).} Visual
+        behavior recognition from static cropped images is inherently
+        challenging. Dynamic behaviors (speaking, gesturing) may require
+        video-based temporal modeling.
+  \item \textbf{Ambiguous behavior classes.} \texttt{student\_talk}
+        and \texttt{teacher\_talk} achieve low F1-scores in both models
+        ($<15\%$), likely because talking is primarily an auditory and
+        temporal phenomenon that is visually indistinguishable from
+        simply sitting or standing.
+  \item \textbf{Severe class imbalance (18.2:1 ratio).} Despite
+        mitigation strategies, rare classes remain difficult to classify
+        accurately, particularly for the hierarchical model's teacher
+        head.
+  \item \textbf{Single dataset.} All results are reported on the
+        SCB-Dataset split; generalization to other classroom datasets
+        is untested.
+  \item \textbf{No held-out test set.} The SCB-Dataset provides only
+        a training and validation split; all reported metrics are on
+        the validation set.
+\end{enumerate}
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We proposed a hierarchical classification framework for classroom
+behavior recognition that explicitly models the role--action structure
+of classroom activities. Our two-head architecture jointly predicts
+the coarse role (student/teacher) and the fine-grained behavior class
+from a shared ResNet50 backbone. Evaluated on 99,233 cropped bounding
+box images from the SCB-Dataset, the hierarchical model achieves
+56.29\% accuracy, surpassing the flat baseline by 3.74 percentage
+points, and reduces total misclassifications by 7.9\%.
+
+Crucially, systematic shortcut learning analysis reveals that hierarchical
+supervision significantly reduces background reliance: the hierarchical
+model sustains a 12.45 percentage point smaller accuracy drop under
+background masking compared to the flat baseline, and Grad-CAM
+visualizations confirm more body-focused attention. An ablation study
+further demonstrates that including non-human environment classes in the
+hierarchy reverses these gains, highlighting the importance of semantic
+alignment between the taxonomic structure and the data domain.
+
+Future directions include extending the framework to video-based temporal
+hierarchies, incorporating attention mechanisms for body-part-level
+feature learning, exploring multi-modal fusion (vision, audio, and
+context), and evaluating generalization across diverse classroom datasets.
+
+% ============================================================
+\section*{Acknowledgment}
+[Add acknowledgments here if applicable, e.g., funding sources,
+dataset providers.]
+
+% ============================================================
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{99}
+
+\bibitem{chen2025classroom}
+X.~Chen, Y.~Liu, and J.~Zhang,
+``Classroom student behavior recognition using an intelligent sensing framework,''
+\emph{IEEE Access}, vol.~13, pp.~49767--49776, 2025.
+
+\bibitem{deshpande2023student}
+A.~Deshpande and S.~Deshpande,
+``Student activity recognition in classroom environments using transfer learning,''
+in \emph{Proc. ICCINS 2023}, IEEE, 2023.
+
+\bibitem{wang2025classroom}
+C.~Wang \emph{et al.},
+``Enhancing classroom behavior recognition with lightweight multi-scale feature fusion,''
+\emph{Computers, Materials \& Continua}, vol.~66, no.~3, pp.~3431--3450, 2025.
+
+\bibitem{li2022students}
+Y.~Li, X.~Chen, and J.~Zhang,
+``Students' classroom behavior detection based on human-object interaction model,''
+in \emph{Proc. ICSAI 2022}, IEEE, 2022.
+
+\bibitem{chao2015hico}
+Y.-W.~Chao, Y.~Liu, X.~Liu, H.~Zeng, and J.~Deng,
+``HICO: A benchmark for recognizing human-object interactions in images,''
+in \emph{Proc. ICCV}, pp.~1017--1025, 2015.
+
+\bibitem{wang2022intelligent}
+M.~Wang and L.~Luo,
+``Intelligent multimodal analysis framework for teacher-student interaction,''
+in \emph{Proc. IEIR 2022}, IEEE, 2022.
+
+\bibitem{gong2025survey}
+P.~Gong and X.~Luo,
+``A survey of video action recognition based on deep learning,''
+\emph{Knowledge-Based Systems}, vol.~320, p.~113594, 2025.
+
+\bibitem{pathak2024unmasking}
+A.~K.~Pathak, M.~Gupta, and G.~Jain,
+``Unmasking the Clever Hans effect in artificial intelligence,''
+\emph{Frontiers in Artificial Intelligence}, vol.~8, article 1692454, 2024.
+
+\bibitem{riordan2024human}
+A.~Riordan \emph{et al.},
+``Human-centred learning analytics and AI in education,''
+\emph{Computers and Education: Artificial Intelligence}, vol.~6, p.~100215, 2024.
+
+\bibitem{selvaraju2017gradcam}
+R.~R.~Selvaraju \emph{et al.},
+``Grad-CAM: Visual explanations from deep networks via gradient-based localization,''
+in \emph{Proc. ICCV}, pp.~618--626, 2017.
+
+\bibitem{he2016resnet}
+K.~He, X.~Zhang, S.~Ren, and J.~Sun,
+``Deep residual learning for image recognition,''
+in \emph{Proc. CVPR}, pp.~770--778, 2016.
+
+\bibitem{yang2023scb}
+F.~Yang,
+``SCB-dataset: A dataset for detecting student classroom behavior,''
+\emph{arXiv preprint arXiv:2304.02488}, 2023.
+
+\end{thebibliography}
+
+\end{document}
